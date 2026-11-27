@@ -12,7 +12,8 @@
     "inspect": "mobilewright inspect",
     "doctor": "mobilewright doctor",
     "test:sanity": "mobilewright test --grep @sanity",
-    "test:e2e": "mobilewright test --grep @e2e"
+    "test:e2e": "mobilewright test --grep @e2e",
+    "postinstall": "patch-package"
   },
   "keywords": [],
   "author": "",
@@ -24,6 +25,7 @@
   "devDependencies": {
     "@mobilewright/test": "^0.0.72",
     "@types/node": "^26.6.11",
+    "patch-package": "^8.0.1",
     "typescript": "^7.0.2"
   },
   "engines": {

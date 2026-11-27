@@ -1,0 +1,25 @@
+diff --git a/node_modules/@mobilewright/driver-mobilecli/dist/driver.js b/node_modules/@mobilewright/driver-mobilecli/dist/driver.js
+index 2bc6e7b..249b431 100644
+--- a/node_modules/@mobilewright/driver-mobilecli/dist/driver.js
++++ b/node_modules/@mobilewright/driver-mobilecli/dist/driver.js
+@@ -256,8 +256,18 @@ export class MobilecliDriver {
+     }
+     // ─── Element Operations ──────────────────────────────────────
+     async getViewHierarchy() {
+-        const result = await this.call('device.dump.ui');
+-        return result.elements.map(elementToViewNode);
++        // [patched] mobilecli omits `elements` when a dump is empty, which happens while
++        // Android switches screens on slow emulators. Retry briefly, then report an empty
++        // screen instead of crashing with "Cannot read properties of undefined (reading 'map')",
++        // so locator/expect polling keeps waiting as designed.
++        for (let attempt = 0; attempt < 3; attempt++) {
++            const result = await this.call('device.dump.ui');
++            if (result?.elements?.length) {
++                return result.elements.map(elementToViewNode);
++            }
++            await new Promise((r) => setTimeout(r, 300));
++        }
++        return [];
+     }
+     async tap(x, y) {
+         await this.call('device.io.tap', { x: Math.round(x), y: Math.round(y) });
