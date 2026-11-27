@@ -119,33 +119,120 @@ jobs:
           # Prepares the device, waits for it to settle, runs the tests, saves device logs on failure.
           script: bash scripts/ci/run-on-emulator.sh
 
+      # Handed to the publish-report job; the team views it on GitHub Pages.
       - name: Upload HTML report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: mobilewright-report-${{ env.TEST_TYPE }}-${{ env.TEST_ENV }}-${{ github.run_number }}
+          name: html-report-${{ github.run_number }}-${{ github.run_attempt }}
           path: mobilewright-report/
-          retention-days: 14
+          retention-days: 7
 
       - name: Upload test results (JUnit, screenshots, view trees, device logs)
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: test-results-${{ env.TEST_TYPE }}-${{ env.TEST_ENV }}-${{ github.run_number }}
+          name: test-results-${{ github.run_number }}-${{ github.run_attempt }}
           path: test-results/
           retention-days: 14
 
+  publish-report:
+    name: Publish report to GitHub Pages
+    needs: android-tests
+    # Publish passed and failed runs. Skip cancelled runs and pull requests from forks (read-only token).
+    if: >-
+      ${{ !cancelled() && needs.android-tests.result != 'skipped' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # Runs publish one at a time so pushes to gh-pages never race.
+    concurrency:
+      group: gh-pages-publish
+      cancel-in-progress: false
+    env:
+      REPORT_ID: ${{ github.run_number }}-${{ github.run_attempt }}-${{ inputs.test_type || 'e2e' }}-${{ inputs.environment || 'qa' }}
+      PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download HTML report
+        id: download-report
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: html-report-${{ github.run_number }}-${{ github.run_attempt }}
+          path: mobilewright-report
+
+      - name: Download test results (for pass/fail counts)
+        if: steps.download-report.outcome == 'success'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: test-results-${{ github.run_number }}-${{ github.run_attempt }}
+          path: test-results
+
+      - name: Check out the gh-pages branch
+        if: steps.download-report.outcome == 'success'
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin gh-pages > /dev/null; then
+            git fetch --depth 1 origin gh-pages
+            git worktree add -B gh-pages site FETCH_HEAD
+          else
+            echo "gh-pages does not exist yet - creating it."
+            git worktree add --orphan -b gh-pages site
+          fi
+
+      - name: Add report to the site
+        if: steps.download-report.outcome == 'success'
+        env:
+          SITE_DIR: site
+          REPORT_DIR: mobilewright-report
+          JUNIT_FILE: test-results/junit.xml
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TEST_STATUS: ${{ needs.android-tests.result }}
+          TRIGGER: ${{ github.event_name }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          ACTOR: ${{ github.actor }}
+        run: node scripts/ci/publish-report.mjs
+
+      - name: Push to gh-pages
+        if: steps.download-report.outcome == 'success'
+        working-directory: site
+        env:
+          TEST_STATUS: ${{ needs.android-tests.result }}
+        run: |
+          git add -A
+          git commit -q -m "Test report ${REPORT_ID} (${TEST_STATUS})"
+          for attempt in 1 2 3; do
+            git push origin gh-pages && exit 0
+            echo "Push rejected, rebasing on the latest gh-pages (attempt ${attempt})..."
+            git pull --rebase origin gh-pages
+          done
+          exit 1
+
       - name: Write run summary
-        if: ${{ !cancelled() }}
+        if: steps.download-report.outcome == 'success'
+        env:
+          TEST_STATUS: ${{ needs.android-tests.result }}
         run: |
           {
-            echo "### Mobile test run"
-            echo "| Setting | Value |"
+            echo "### Mobile test report"
+            echo "| | |"
             echo "|---|---|"
-            echo "| Trigger | \`${{ github.event_name }}\` |"
+            echo "| Result | \`${TEST_STATUS}\` |"
             echo "| Test type | \`@${TEST_TYPE}\` |"
             echo "| Environment | \`${TEST_ENV}\` |"
-            echo "| Android API | ${ANDROID_API_LEVEL} |"
+            echo "| Trigger | \`${{ github.event_name }}\` |"
+            echo "| **This run's report** | ${PAGES_URL}/reports/${REPORT_ID}/ |"
+            echo "| Latest report | ${PAGES_URL}/latest/ |"
+            echo "| All reports | ${PAGES_URL}/ |"
             echo ""
-            echo "Download the **mobilewright-report** artifact and open \`index.html\` (or run \`npx mobilewright show-report <folder>\`) to see the full report."
+            echo "_GitHub Pages usually takes about a minute to update after this job finishes._"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -93,9 +93,24 @@ Workflow: [.github/workflows/mobile-tests.yml](.github/workflows/mobile-tests.ym
 | Nightly at 10:00 PM IST (`30 16 * * *` UTC) | `@e2e` | `qa` |
 | Manual (**Actions → Mobile E2E Tests → Run workflow**) | choose `e2e` / `smoke` / `sanity` | choose `dev` / `qa` / `uat` |
 
-- Each run uploads the **HTML report** and **test results** (JUnit, failure screenshots, view trees) as artifacts, kept for 14 days. Failures also appear as annotations on the run and on the pull request.
+- Each run's HTML report is published to **GitHub Pages** (see below). Raw test results (JUnit, failure screenshots, view trees, device logs) are also uploaded as an artifact, kept for 14 days. Failures appear as annotations on the run and on the pull request.
 - The job uses a GitHub Environment named after the chosen environment. Under **Settings → Environments → dev/qa/uat** you can set the variables `APP_PATH` (APK to install) and `APP_PACKAGE` to test a different build for each environment.
 - Scheduled runs only run from the default branch (`main`).
+
+### Test reports on GitHub Pages
+
+After every run, passed or failed, the `publish-report` job adds the HTML report to the `gh-pages` branch:
+
+| URL | Shows |
+|---|---|
+| `https://suraj-shirke-qa.github.io/mobile-agentic/` | History of all runs: result, pass/fail counts, test type, environment, trigger, branch/commit, links to the report and the Actions run |
+| `https://suraj-shirke-qa.github.io/mobile-agentic/latest/` | The most recent report |
+| `https://suraj-shirke-qa.github.io/mobile-agentic/reports/<run>-<attempt>-<type>-<env>/` | The report of one run; the link is also in that run's summary |
+
+- The last 50 reports are kept; older ones are deleted automatically (`MAX_REPORTS` in [scripts/ci/publish-report.mjs](scripts/ci/publish-report.mjs)).
+- Pull requests from forks are not published, because their token can't push.
+- **One-time setup:** after the first workflow run creates the `gh-pages` branch, go to **Settings → Pages → Build and deployment**. Set **Source: Deploy from a branch**, **Branch: `gh-pages` / `(root)`**, and save.
+- **Visibility:** on a private repository, GitHub Pages needs a paid plan (Pro, Team or Enterprise). Unless you're on Enterprise Cloud with *private Pages*, the site is **public on the internet** even when the repo is private. Reports contain screenshots and generated test data.
 
 ### CI stability measures
 
