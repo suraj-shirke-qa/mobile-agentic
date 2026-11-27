@@ -1,5 +1,6 @@
 import { expect } from '@mobilewright/test';
 import type { Locator, Screen } from 'mobilewright';
+import { env } from '../utils/env';
 import { createLogger, type Logger } from '../utils/logger';
 
 export interface ScrollOptions {
@@ -29,8 +30,30 @@ export abstract class BasePage {
   /** An element that is only present when this page is displayed. */
   protected abstract readonly pageIdentifier: Locator;
 
-  async waitForDisplayed(timeout = 15_000): Promise<void> {
-    await expect(this.pageIdentifier, `${this.constructor.name} should be displayed`).toBeVisible({ timeout });
+  async waitForDisplayed(timeout = 15_000 * env.timeoutMultiplier): Promise<void> {
+    try {
+      await expect(this.pageIdentifier, `${this.constructor.name} should be displayed`).toBeVisible({ timeout });
+    } catch (error) {
+      // Say what *was* on screen (e.g. a system dialog) so CI failures can be diagnosed from the log alone.
+      (error as Error).message += `\n\nOn screen instead: ${await this.describeScreen()}`;
+      throw error;
+    }
+  }
+
+  /** Short summary of the visible texts/labels on screen, for error messages. */
+  async describeScreen(maxItems = 20): Promise<string> {
+    try {
+      type Node = { text?: string; label?: string; isVisible: boolean; children: Node[] };
+      const flatten = (nodes: Node[]): Node[] => nodes.flatMap((n) => [n, ...flatten(n.children)]);
+      const texts = flatten((await this.screen.viewTree()) as Node[])
+        .filter((n) => n.isVisible)
+        .map((n) => (n.text ?? n.label ?? '').trim())
+        .filter(Boolean);
+      if (texts.length === 0) return '(no readable elements - the screen dump was empty)';
+      return [...new Set(texts)].slice(0, maxItems).map((s) => JSON.stringify(s)).join(', ');
+    } catch (error) {
+      return `(could not read the screen: ${(error as Error).message})`;
+    }
   }
 
   async isDisplayed(): Promise<boolean> {
@@ -73,7 +96,7 @@ export abstract class BasePage {
       : [direction];
 
     // The first check waits a little so freshly opened screens/popups can render.
-    let waitMs = 3_000;
+    let waitMs = 3_000 * env.timeoutMultiplier;
     for (const dir of directions) {
       for (let attempt = 0; attempt <= maxSwipes; attempt++) {
         if (await locator.isVisible({ timeout: waitMs })) {

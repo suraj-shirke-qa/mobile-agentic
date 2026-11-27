@@ -35,6 +35,9 @@ env:
   TEST_ENV: ${{ inputs.environment || 'qa' }}
   NODE_VERSION: '24'
   ANDROID_API_LEVEL: 34
+  # Plain AOSP image: no Google Play Services, whose post-boot background work starves the
+  # CI emulator's CPU and causes "System UI isn't responding" dialogs. QA Shop needs no Google APIs.
+  ANDROID_TARGET: default
   MOBILEWRIGHT_DISABLE_TELEMETRY: '1'
 
 jobs:
@@ -88,14 +91,14 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-${{ env.ANDROID_API_LEVEL }}-google_apis-x86_64-pixel_6
+          key: avd-${{ env.ANDROID_API_LEVEL }}-${{ env.ANDROID_TARGET }}-x86_64-pixel_6
 
       - name: Create emulator snapshot (first run only)
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ env.ANDROID_API_LEVEL }}
-          target: google_apis
+          target: ${{ env.ANDROID_TARGET }}
           arch: x86_64
           profile: pixel_6
           force-avd-creation: false
@@ -107,13 +110,14 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ env.ANDROID_API_LEVEL }}
-          target: google_apis
+          target: ${{ env.ANDROID_TARGET }}
           arch: x86_64
           profile: pixel_6
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: npx mobilewright test --grep "@$TEST_TYPE"
+          # Prepares the device, waits for it to settle, runs the tests, saves device logs on failure.
+          script: bash scripts/ci/run-on-emulator.sh
 
       - name: Upload HTML report
         if: ${{ !cancelled() }}
@@ -123,7 +127,7 @@ jobs:
           path: mobilewright-report/
           retention-days: 14
 
-      - name: Upload test results (JUnit, screenshots, view trees)
+      - name: Upload test results (JUnit, screenshots, view trees, device logs)
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:

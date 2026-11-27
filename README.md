@@ -64,6 +64,7 @@ npx mobilewright test --repeat-each 5   # stability check
 | `TEST_DATA_FILE` | Use a different test data JSON file (e.g. per environment). |
 | `DISABLE_ANIMATIONS` | `true` turns off device animations for more stable runs. This changes a device setting. |
 | `RETRIES` | Retry count. Defaults to 1 on CI, 0 locally. |
+| `TIMEOUT_MULTIPLIER` | Scales all action/assertion/test timeouts. Defaults to 2 on CI (slow emulators), 1 locally. |
 | `CI` | `true` adds a JUnit report at `test-results/junit.xml`. |
 | `LOG_LEVEL` | `debug` \| `info` \| `warn` \| `error`. Default: `info`. |
 | `MOBILEWRIGHT_DISABLE_TELEMETRY` | `1` turns off Mobilewright telemetry. |
@@ -95,6 +96,19 @@ Workflow: [.github/workflows/mobile-tests.yml](.github/workflows/mobile-tests.ym
 - Each run uploads the **HTML report** and **test results** (JUnit, failure screenshots, view trees) as artifacts, kept for 14 days. Failures also appear as annotations on the run and on the pull request.
 - The job uses a GitHub Environment named after the chosen environment. Under **Settings → Environments → dev/qa/uat** you can set the variables `APP_PATH` (APK to install) and `APP_PACKAGE` to test a different build for each environment.
 - Scheduled runs only run from the default branch (`main`).
+
+### CI stability measures
+
+CI emulators run on small runners with software-only graphics, which causes problems a local emulator doesn't have. The framework handles them like this:
+
+| Problem on CI | Handling |
+|---|---|
+| Android shows **"System UI isn't responding"** over the app when the emulator is starved of CPU | The emulator uses the plain AOSP image (`ANDROID_TARGET: default`, no Google Play Services). [scripts/ci/run-on-emulator.sh](scripts/ci/run-on-emulator.sh) waits for the post-boot load to settle before testing. If the popup still appears, the patched driver taps **Wait** (never *Close app*) and logs `[mobilewright] Dismissing Android system dialog ...`. |
+| A screen read returns no elements while screens switch | The patched driver retries briefly instead of crashing (`reading 'map'`). |
+| Everything is several times slower | `TIMEOUT_MULTIPLIER` doubles all timeouts on CI. |
+| Hard to diagnose failures | "Page should be displayed" errors list what was on screen instead. Failed runs save `test-results/device-logs/` (logcat, ANR lines, focused window, final screenshot). |
+
+The driver fixes live in [patches/](patches/) and are applied automatically on `npm install` / `npm ci` by `patch-package`. The patch fits `@mobilewright/driver-mobilecli` 0.0.72 only. When you upgrade Mobilewright, re-check it or delete it if the upstream version fixes these issues.
 
 ## Writing a new test
 

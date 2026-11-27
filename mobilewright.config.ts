@@ -2,6 +2,8 @@ import { defineConfig } from 'mobilewright';
 import { env } from './src/utils/env';
 import { TestData } from './src/utils/testDataManager';
 
+const t = env.timeoutMultiplier;
+
 export default defineConfig({
   platform: 'android',
   bundleId: env.appPackage ?? TestData.get<string>('app.android.packageName'),
@@ -14,7 +16,7 @@ export default defineConfig({
   testDir: './src/tests',
   testMatch: '**/*.spec.ts',
   outputDir: 'test-results',
-  timeout: 180_000,
+  timeout: 180_000 * t,
   retries: env.retries,
   // A single local emulator can only run one test at a time.
   workers: 1,
@@ -29,12 +31,12 @@ export default defineConfig({
   viewTree: 'on-failure',
 
   use: {
-    actionTimeout: 15_000,
-    appLaunchTimeout: 30_000,
+    actionTimeout: 15_000 * t,
+    appLaunchTimeout: 30_000 * t,
     screenshot: 'only-on-failure',
     animations: env.disableAnimations ? 'off' : undefined,
   },
   expect: {
-    timeout: 10_000,
+    timeout: 10_000 * t,
   },
 });

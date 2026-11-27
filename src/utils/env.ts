@@ -54,5 +54,7 @@ export const env = {
   /** Turn device animations off for more stable runs (changes a device setting). */
   disableAnimations: bool('DISABLE_ANIMATIONS', false),
   retries: int('RETRIES', isCI ? 1 : 0),
+  /** Scales every timeout; CI emulators are several times slower than a local one. */
+  timeoutMultiplier: int('TIMEOUT_MULTIPLIER', isCI ? 2 : 1),
   logLevel: (optional('LOG_LEVEL') ?? 'info').toLowerCase(),
 } as const;
