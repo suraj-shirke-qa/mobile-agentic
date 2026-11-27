@@ -1,0 +1,7 @@
+node_modules/
+test-results/
+mobilewright-report/
+blob-report/
+*.log
+.env
+.DS_Store

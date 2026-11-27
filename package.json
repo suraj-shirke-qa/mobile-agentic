@@ -1,0 +1,32 @@
+{
+  "name": "mobile-agentic",
+  "version": "1.0.0",
+  "description": "Mobilewright POM automation framework for the QA Shop Android app",
+  "scripts": {
+    "test": "mobilewright test",
+    "test:smoke": "mobilewright test --grep @smoke",
+    "test:ci": "CI=true mobilewright test",
+    "report": "mobilewright show-report",
+    "typecheck": "tsc -p tsconfig.json",
+    "devices": "mobilewright devices",
+    "inspect": "mobilewright inspect",
+    "doctor": "mobilewright doctor",
+    "test:sanity": "mobilewright test --grep @sanity",
+    "test:e2e": "mobilewright test --grep @e2e"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "mobilewright": "^0.0.72"
+  },
+  "devDependencies": {
+    "@mobilewright/test": "^0.0.72",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

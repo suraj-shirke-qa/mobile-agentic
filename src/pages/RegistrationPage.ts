@@ -1,0 +1,73 @@
+import type { Locator } from 'mobilewright';
+import type { Interest, UserProfile } from '../types/testData.types';
+import { BasePage } from './BasePage';
+
+/** "Tell us about yourself" form shown when QA Shop starts. */
+export class RegistrationPage extends BasePage {
+  protected readonly pageIdentifier = this.byId('tv_form_title');
+
+  private readonly nameInput = this.byId('et_full_name');
+  private readonly emailInput = this.byId('et_email');
+  private readonly phoneInput = this.byId('et_phone');
+  private readonly countryDropdown = this.byId('spinner_country');
+  private readonly genderGroup = this.byId('rg_gender');
+  private readonly submitButton = this.byId('btn_submit');
+  private readonly welcomeSummary = this.byId('tv_form_summary');
+  private readonly shopNowButton = this.byId('btn_shop_now');
+
+  private interestCheckbox(interest: Interest): Locator {
+    return this.byId(`cb_${interest.toLowerCase()}`);
+  }
+
+  async enterFullName(name: string): Promise<void> {
+    await this.type(this.nameInput, name, 'Name');
+  }
+
+  async enterEmail(email: string): Promise<void> {
+    await this.type(this.emailInput, email, 'Email');
+  }
+
+  async enterPhone(phone: string): Promise<void> {
+    await this.type(this.phoneInput, phone, 'Phone');
+  }
+
+  async selectCountry(country: string): Promise<void> {
+    await this.selectDropdownOption(this.countryDropdown, country, 'Country');
+  }
+
+  async selectGender(gender: UserProfile['gender']): Promise<void> {
+    await this.check(this.genderGroup.getByText(gender, { exact: true }), `Gender "${gender}"`);
+  }
+
+  async selectInterests(interests: Interest[]): Promise<void> {
+    for (const interest of interests) {
+      await this.check(this.interestCheckbox(interest), `Interest "${interest}"`);
+    }
+  }
+
+  async fillForm(user: UserProfile): Promise<void> {
+    this.log.info(`Filling registration form for ${user.fullName}`);
+    await this.enterFullName(user.fullName);
+    await this.enterEmail(user.email);
+    await this.enterPhone(user.phone);
+    await this.hideKeyboard();
+    await this.selectCountry(user.country);
+    await this.selectGender(user.gender);
+    await this.selectInterests(user.interests);
+  }
+
+  async submit(): Promise<void> {
+    await this.scrollUntilVisible(this.submitButton);
+    await this.submitButton.tap();
+  }
+
+  /** Summary shown after a successful submit, e.g. "Welcome Jo Doe! (Male, India)\nInterests: Books". */
+  get welcomeMessage(): Locator {
+    return this.welcomeSummary;
+  }
+
+  async shopNow(): Promise<void> {
+    await this.scrollUntilVisible(this.shopNowButton);
+    await this.shopNowButton.tap();
+  }
+}

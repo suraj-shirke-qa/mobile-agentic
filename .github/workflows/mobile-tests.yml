@@ -1,0 +1,147 @@
+name: Mobile E2E Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # GitHub cron runs in UTC: 16:30 UTC = 10:00 PM IST, every day.
+    - cron: '30 16 * * *'
+  workflow_dispatch:
+    inputs:
+      test_type:
+        description: 'Test type (tag) to run'
+        type: choice
+        options: [e2e, smoke, sanity]
+        default: e2e
+      environment:
+        description: 'Target environment'
+        type: choice
+        options: [dev, qa, uat]
+        default: qa
+
+permissions:
+  contents: read
+
+# One run per branch/PR; a new push to a PR cancels its older, still-running run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # push, pull_request and schedule have no inputs, so they fall back to e2e on qa.
+  TEST_TYPE: ${{ inputs.test_type || 'e2e' }}
+  TEST_ENV: ${{ inputs.environment || 'qa' }}
+  NODE_VERSION: '24'
+  ANDROID_API_LEVEL: 34
+  MOBILEWRIGHT_DISABLE_TELEMETRY: '1'
+
+jobs:
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+  android-tests:
+    name: Android @${{ inputs.test_type || 'e2e' }} tests (${{ inputs.environment || 'qa' }})
+    needs: typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Lets you set per-environment variables/secrets under Settings > Environments (dev, qa, uat).
+    environment: ${{ inputs.environment || 'qa' }}
+    env:
+      # Optional GitHub environment variables; defaults use the APK and package in this repo.
+      APP_PATH: ${{ vars.APP_PATH || './app-debug.apk' }}
+      APP_PACKAGE: ${{ vars.APP_PACKAGE }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: Enable KVM (hardware acceleration for the emulator)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Restore emulator snapshot cache
+        id: avd-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ env.ANDROID_API_LEVEL }}-google_apis-x86_64-pixel_6
+
+      - name: Create emulator snapshot (first run only)
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.ANDROID_API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Run @${{ env.TEST_TYPE }} tests on Android emulator (${{ env.TEST_ENV }})
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.ANDROID_API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: npx mobilewright test --grep "@$TEST_TYPE"
+
+      - name: Upload HTML report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobilewright-report-${{ env.TEST_TYPE }}-${{ env.TEST_ENV }}-${{ github.run_number }}
+          path: mobilewright-report/
+          retention-days: 14
+
+      - name: Upload test results (JUnit, screenshots, view trees)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ env.TEST_TYPE }}-${{ env.TEST_ENV }}-${{ github.run_number }}
+          path: test-results/
+          retention-days: 14
+
+      - name: Write run summary
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "### Mobile test run"
+            echo "| Setting | Value |"
+            echo "|---|---|"
+            echo "| Trigger | \`${{ github.event_name }}\` |"
+            echo "| Test type | \`@${TEST_TYPE}\` |"
+            echo "| Environment | \`${TEST_ENV}\` |"
+            echo "| Android API | ${ANDROID_API_LEVEL} |"
+            echo ""
+            echo "Download the **mobilewright-report** artifact and open \`index.html\` (or run \`npx mobilewright show-report <folder>\`) to see the full report."
+          } >> "$GITHUB_STEP_SUMMARY"

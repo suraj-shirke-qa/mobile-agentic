@@ -1,0 +1,105 @@
+# QA Shop – Mobilewright Automation Framework
+
+End-to-end tests for the **QA Shop** Android app, built on [Mobilewright](https://mobilewright.dev) (Playwright Test runner) with the Page Object Model.
+
+## Project structure
+
+```
+├── mobilewright.config.ts        # Runner config: device, app, timeouts, reporters, retries
+├── tsconfig.json
+└── src/
+    ├── data/testData.json        # All test data: pools, products, expected texts
+    ├── fixtures/baseTest.ts      # Extends mobilewright `test` with page objects + fresh test data
+    ├── pages/                    # Page objects (one class per screen)
+    │   ├── BasePage.ts           # Shared actions: typing, scrolling, dropdowns, checkboxes, keyboard
+    │   ├── RegistrationPage.ts
+    │   ├── ProductsPage.ts
+    │   ├── CartPage.ts
+    │   ├── CheckoutPage.ts
+    │   └── OrderConfirmationPage.ts
+    ├── tests/                    # Specs (*.spec.ts)
+    │   └── placeOrder.spec.ts
+    ├── types/testData.types.ts   # Types for testData.json and generated data
+    └── utils/
+        ├── env.ts                # The only place environment variables are read
+        ├── jsonReader.ts         # Generic cached JSON reader + dot-path lookup
+        ├── testDataManager.ts    # TestData (reads JSON) and TestDataFactory (unique data)
+        ├── random.ts             # Random/unique value helpers
+        ├── format.ts             # Price formatting, RegExp escaping
+        └── logger.ts             # Leveled, scoped logger
+```
+
+## Prerequisites
+
+- Node.js >= 22.12
+- Android emulator running (or a device connected) with QA Shop (`com.qademo.qashop`) installed
+- Check the setup with `npm run doctor` and `npm run devices`
+
+```bash
+npm install
+```
+
+## Running tests
+
+```bash
+npm test                     # all tests
+npm run test:e2e             # tests tagged @e2e
+npm run test:smoke           # tests tagged @smoke
+npm run test:sanity          # tests tagged @sanity
+TEST_ENV=uat npm run test:e2e   # run against the uat test data
+npm run report               # open the HTML report (mobilewright-report/)
+npm run typecheck            # TypeScript type check
+npx mobilewright test --repeat-each 5   # stability check
+```
+
+### Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `TEST_ENV` | `dev` \| `qa` \| `uat` (default `qa`). Loads `src/data/testData.<env>.json` overrides when that file exists. |
+| `DEVICE_ID` | Exact device id from `npm run devices`, e.g. `Medium_Phone_API_37.0`. Defaults to the first online Android device. |
+| `DEVICE_NAME` | Regex matched against the device name when `DEVICE_ID` is not set. |
+| `APP_PACKAGE` | Overrides `app.android.packageName` from testData.json. |
+| `APP_PATH` | APK to install before the run, e.g. `./app-debug.apk`. |
+| `TEST_DATA_FILE` | Use a different test data JSON file (e.g. per environment). |
+| `DISABLE_ANIMATIONS` | `true` turns off device animations for more stable runs. This changes a device setting. |
+| `RETRIES` | Retry count. Defaults to 1 on CI, 0 locally. |
+| `CI` | `true` adds a JUnit report at `test-results/junit.xml`. |
+| `LOG_LEVEL` | `debug` \| `info` \| `warn` \| `error`. Default: `info`. |
+| `MOBILEWRIGHT_DISABLE_TELEMETRY` | `1` turns off Mobilewright telemetry. |
+
+## Test data
+
+- `src/data/testData.json` stores **pools** (names, countries, streets, products, payment methods) and **expected values** (success title, order-ID pattern).
+- `TestDataFactory` builds **new, unique data for every test**. It picks randomly from the pools and adds unique values: emails get a time-based unique id, phone numbers are time-based, and house numbers are random.
+- The `orderData` fixture generates this data for each test. It logs the data and attaches it to the report as `test-data.json`, so you can reproduce a failed run.
+- To pin a value, pass overrides, e.g. `TestDataFactory.createOrderScenario({ productName: 'Coffee Maker', user: { country: 'India' } })`.
+- Read any static value with `TestData.get<string>('expected.orderSuccessTitle')`.
+- **Per-environment data:** create `src/data/testData.<env>.json` (e.g. `testData.uat.json`) with only the values that differ. Objects are merged key by key; arrays replace the base list. Example:
+
+  ```json
+  { "app": { "android": { "packageName": "com.qademo.qashop.uat" } }, "delivery": { "paymentMethods": ["UPI"] } }
+  ```
+
+## CI – GitHub Actions
+
+Workflow: [.github/workflows/mobile-tests.yml](.github/workflows/mobile-tests.yml). It type-checks first, then boots an Android emulator (API 34, Pixel 6, x86_64), installs `app-debug.apk` and runs the tests.
+
+| Trigger | Test type | Environment |
+|---|---|---|
+| Push to `main` | `@e2e` | `qa` |
+| Pull request to `main` | `@e2e` | `qa` |
+| Nightly at 10:00 PM IST (`30 16 * * *` UTC) | `@e2e` | `qa` |
+| Manual (**Actions → Mobile E2E Tests → Run workflow**) | choose `e2e` / `smoke` / `sanity` | choose `dev` / `qa` / `uat` |
+
+- Each run uploads the **HTML report** and **test results** (JUnit, failure screenshots, view trees) as artifacts, kept for 14 days. Failures also appear as annotations on the run and on the pull request.
+- The job uses a GitHub Environment named after the chosen environment. Under **Settings → Environments → dev/qa/uat** you can set the variables `APP_PATH` (APK to install) and `APP_PACKAGE` to test a different build for each environment.
+- Scheduled runs only run from the default branch (`main`).
+
+## Writing a new test
+
+1. Add or extend a page object in `src/pages/` and extend `BasePage`. Use `this.byId('<resource-id>')` for stable Android resource-id locators. Use `npm run inspect` to find them.
+2. If the page should be injectable, register it in `src/fixtures/baseTest.ts`.
+3. Import `test` and `expect` from `src/fixtures/baseTest` (not from `@mobilewright/test`) in `src/tests/*.spec.ts`.
+
+On failure the report includes a screenshot and the accessibility view tree.
