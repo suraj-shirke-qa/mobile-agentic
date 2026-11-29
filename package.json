@@ -13,7 +13,8 @@
     "doctor": "mobilewright doctor",
     "test:sanity": "mobilewright test --grep @sanity",
     "test:e2e": "mobilewright test --grep @e2e",
-    "postinstall": "patch-package"
+    "postinstall": "patch-package",
+    "test:known-defects": "mobilewright test --grep @known-defect"
   },
   "keywords": [],
   "author": "",

@@ -1,5 +1,6 @@
+import { expect } from '@mobilewright/test';
 import type { Locator } from 'mobilewright';
-import type { Interest, UserProfile } from '../types/testData.types';
+import type { Interest, RegistrationForm, UserProfile } from '../types/testData.types';
 import { BasePage } from './BasePage';
 
 /** "Tell us about yourself" form shown when QA Shop starts. */
@@ -45,20 +46,27 @@ export class RegistrationPage extends BasePage {
     }
   }
 
-  async fillForm(user: UserProfile): Promise<void> {
-    this.log.info(`Filling registration form for ${user.fullName}`);
-    await this.enterFullName(user.fullName);
-    await this.enterEmail(user.email);
-    await this.enterPhone(user.phone);
+  async fillForm(form: RegistrationForm): Promise<void> {
+    this.log.info(`Filling registration form for ${form.fullName || '(no name)'}`);
+    if (form.fullName) await this.enterFullName(form.fullName);
+    if (form.email) await this.enterEmail(form.email);
+    if (form.phone) await this.enterPhone(form.phone);
     await this.hideKeyboard();
-    await this.selectCountry(user.country);
-    await this.selectGender(user.gender);
-    await this.selectInterests(user.interests);
+    if (form.country) await this.selectCountry(form.country);
+    if (form.gender) await this.selectGender(form.gender);
+    if (form.interests?.length) await this.selectInterests(form.interests);
   }
 
   async submit(): Promise<void> {
     await this.scrollUntilVisible(this.submitButton);
     await this.submitButton.tap();
+  }
+
+  /** Fills and submits a valid form and waits until the app accepts it. */
+  async registerSuccessfully(form: RegistrationForm): Promise<void> {
+    await this.fillForm(form);
+    await this.submit();
+    await expect(this.welcomeSummary, 'Registration should be accepted').toBeVisible();
   }
 
   /** Summary shown after a successful submit, e.g. "Welcome Jo Doe! (Male, India)\nInterests: Books". */

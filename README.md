@@ -9,23 +9,31 @@ End-to-end tests for the **QA Shop** Android app, built on [Mobilewright](https:
 ├── tsconfig.json
 └── src/
     ├── data/testData.json        # All test data: pools, products, expected texts
-    ├── fixtures/baseTest.ts      # Extends mobilewright `test` with page objects + fresh test data
+    ├── fixtures/
+    │   ├── baseTest.ts           # Extends mobilewright `test`: page objects, fresh test data, `registeredUser`
+    │   │                         # precondition, attachTestData(), markKnownDefect()
+    │   └── tags.ts               # Tag constants (@smoke, @sanity, @e2e, @known-defect, feature tags)
     ├── pages/                    # Page objects (one class per screen)
-    │   ├── BasePage.ts           # Shared actions: typing, scrolling, dropdowns, checkboxes, keyboard
+    │   ├── BasePage.ts           # Shared actions: typing, scrolling, dropdowns, checkboxes, keyboard, field errors
     │   ├── RegistrationPage.ts
     │   ├── ProductsPage.ts
     │   ├── CartPage.ts
     │   ├── CheckoutPage.ts
     │   └── OrderConfirmationPage.ts
-    ├── tests/                    # Specs (*.spec.ts)
-    │   └── placeOrder.spec.ts
+    ├── tests/                    # Specs (*.spec.ts), one per feature
+    │   ├── placeOrder.spec.ts
+    │   ├── registration.spec.ts
+    │   ├── cart.spec.ts
+    │   ├── checkout.spec.ts
+    │   └── orderConfirmation.spec.ts
     ├── types/testData.types.ts   # Types for testData.json and generated data
     └── utils/
         ├── env.ts                # The only place environment variables are read
         ├── jsonReader.ts         # Generic cached JSON reader + dot-path lookup
         ├── testDataManager.ts    # TestData (reads JSON) and TestDataFactory (unique data)
         ├── random.ts             # Random/unique value helpers
-        ├── format.ts             # Price formatting, RegExp escaping
+        ├── format.ts             # Price formatting, cent-exact totals, RegExp escaping
+        ├── assertions.ts         # "Must not happen" checks: expectToStayHidden, expectTextToStay
         └── logger.ts             # Leveled, scoped logger
 ```
 
@@ -46,11 +54,39 @@ npm test                     # all tests
 npm run test:e2e             # tests tagged @e2e
 npm run test:smoke           # tests tagged @smoke
 npm run test:sanity          # tests tagged @sanity
+npm run test:known-defects   # only the open-defect tests (expected failures)
+npx mobilewright test --grep @cart   # one feature (@registration, @cart, @checkout, @coupon, @order, @validation)
 TEST_ENV=uat npm run test:e2e   # run against the uat test data
 npm run report               # open the HTML report (mobilewright-report/)
 npm run typecheck            # TypeScript type check
 npx mobilewright test --repeat-each 5   # stability check
 ```
+
+## Test suite
+
+| Spec | Scenario | Tags |
+|---|---|---|
+| placeOrder | Register, buy one product, verify cart, checkout and confirmation with order ID | `@smoke @sanity` |
+| checkout | Order several products (random 2–3, qty 1–2): summary lines, grand total, confirmation lists every item, cart emptied afterwards | `@smoke` |
+| checkout | Delivery address is required | `@sanity` |
+| checkout | Invalid coupon leaves the total unchanged and the full price is charged | `@sanity` |
+| cart | Add/increase/decrease/remove items: quantities, line totals and cart total stay correct; empty cart disables checkout | `@sanity` |
+| orderConfirmation | Cancel order: dialog text, "keep" keeps the order, "yes" cancels it and empties the cart | `@sanity` |
+| registration | Empty name, empty/invalid email, missing country, missing interest are rejected; gender is optional | `@sanity` |
+| *known defects* | Weak email validation (3 cases), phone not validated (2), city not required, events WebView shows "Page Not Found" | `@known-defect` |
+
+Every test is also tagged `@e2e`, and with a feature tag.
+- **`@smoke`:** critical happy paths; if they fail, the build isn't worth testing further.
+- **`@sanity`:** checks that each feature's core rules still hold.
+
+### Known defects
+
+Tests tagged `@known-defect` assert the **expected** behaviour of an open bug and are marked with `test.fail()` (via `markKnownDefect()`). They show as expected failures and keep the run green.
+- **When a bug is fixed,** its test unexpectedly passes and the run fails. Then remove the marker:
+  - For email and phone cases, delete the `knownDefect` entry in `negative` in `testData.json`. The case then becomes a normal `@sanity` test.
+  - For the city and WebView tests, remove the `markKnownDefect(...)` line and swap the tag.
+- They are excluded from `@smoke` and `@sanity`, so those stay a clean health signal.
+- **Toast messages** (e.g. "Please select a country", "Invalid coupon code") don't appear in Android's accessibility tree, so those tests check the outcome instead (form not accepted, total unchanged).
 
 ### Environment variables
 
@@ -119,7 +155,7 @@ CI emulators run on small runners with software-only graphics, which causes prob
 | Problem on CI | Handling |
 |---|---|
 | Android shows **"System UI isn't responding"** over the app when the emulator is starved of CPU | The emulator uses the plain AOSP image (`ANDROID_TARGET: default`, no Google Play Services). [scripts/ci/run-on-emulator.sh](scripts/ci/run-on-emulator.sh) waits for the post-boot load to settle before testing. If the popup still appears, the patched driver taps **Wait** (never *Close app*) and logs `[mobilewright] Dismissing Android system dialog ...`. |
-| A screen read returns no elements while screens switch | The patched driver retries briefly instead of crashing (`reading 'map'`). |
+| A screen read returns no elements while screens switch, or fails ("no XML content found in uiautomator dump") while the UI never goes idle | The patched driver retries briefly instead of crashing (`reading 'map'`). On the order-confirmation screen the events WebView keeps redrawing, so each screen read there takes 2–5 s; waits on that screen are sized for this. |
 | Everything is several times slower | `TIMEOUT_MULTIPLIER` doubles all timeouts on CI. |
 | Hard to diagnose failures | "Page should be displayed" errors list what was on screen instead. Failed runs save `test-results/device-logs/` (logcat, ANR lines, focused window, final screenshot). |
 

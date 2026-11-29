@@ -1,4 +1,5 @@
 import type {
+  CartItem,
   DeliveryDetails,
   OrderScenarioData,
   Product,
@@ -91,6 +92,26 @@ export class TestDataFactory {
     const product = products.find((p) => p.name === name);
     if (!product) throw new Error(`Product "${name}" is not defined in ${TestData.file}`);
     return product;
+  }
+
+  /** `count` different products, in catalogue order. */
+  static pickProducts(count: number): Product[] {
+    return pickMany(TestData.all().products, count);
+  }
+
+  /** Random cart: distinct products with random quantities, within the ranges in testData.json. */
+  static createCartItems(): CartItem[] {
+    const { cart } = TestData.all();
+    const count = randomInt(cart.distinctProducts.min, cart.distinctProducts.max);
+    return TestDataFactory.pickProducts(count).map((product) => ({
+      product,
+      quantity: randomInt(cart.quantityPerProduct.min, cart.quantityPerProduct.max),
+    }));
+  }
+
+  /** A coupon code that cannot exist, unique per run, e.g. "INVALID-MX3K9A2F1C". */
+  static invalidCoupon(): string {
+    return `${TestData.all().negative.invalidCouponPrefix}-${uniqueId().toUpperCase()}`;
   }
 
   static createOrderScenario(

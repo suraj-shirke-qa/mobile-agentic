@@ -23,11 +23,13 @@ export class ProductsPage extends BasePage {
     return this.cartBadge;
   }
 
-  async addToCart(productName: string): Promise<void> {
-    this.log.info(`Adding "${productName}" to cart`);
+  async addToCart(productName: string, quantity = 1): Promise<void> {
+    this.log.info(`Adding "${productName}" x${quantity} to cart`);
     const addButton = this.productCard(productName).getByTestId('btn_add_to_cart');
     await this.scrollUntilVisible(addButton);
-    await addButton.tap();
+    for (let i = 0; i < quantity; i++) {
+      await addButton.tap();
+    }
   }
 
   async expectCartCount(count: number): Promise<void> {

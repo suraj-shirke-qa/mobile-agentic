@@ -55,9 +55,38 @@
     "cities": ["Bengaluru", "Mumbai", "Pune", "Chennai", "Hyderabad", "Kolkata", "Delhi"],
     "paymentMethods": ["Cash on Delivery", "Credit Card", "UPI", "Net Banking"]
   },
+  "cart": {
+    "distinctProducts": { "min": 2, "max": 3 },
+    "quantityPerProduct": { "min": 1, "max": 2 }
+  },
+  "negative": {
+    "invalidEmails": [
+      { "value": "plainaddress" },
+      { "value": "user@", "knownDefect": "Email validation accepts an address without a domain" },
+      { "value": "@example.com", "knownDefect": "Email validation accepts an address without a local part" },
+      { "value": "user@example", "knownDefect": "Email validation accepts a domain without a top-level domain" }
+    ],
+    "invalidPhones": [
+      { "value": "123", "knownDefect": "Phone is not validated: a too short phone number is accepted" },
+      { "value": "", "knownDefect": "Phone is not validated: an empty phone number is accepted" }
+    ],
+    "invalidCouponPrefix": "INVALID"
+  },
   "expected": {
     "currencySymbol": "$",
     "orderSuccessTitle": "Order Placed Successfully!",
-    "confirmationIdPattern": "^QA-[A-Z0-9]{8}$"
+    "confirmationIdPattern": "^QA-[A-Z0-9]{8}$",
+    "genderNotSpecified": "Not specified",
+    "emptyCartMessage": "Your cart is empty.",
+    "errorPagePattern": "page not found|404|not available|error",
+    "validation": {
+      "nameRequired": "Name is required",
+      "invalidEmail": "Valid email is required",
+      "addressRequired": "Delivery address is required"
+    },
+    "cancelOrderDialog": {
+      "title": "Cancel Order",
+      "message": "Are you sure you want to cancel order {orderId}?"
+    }
   }
 }

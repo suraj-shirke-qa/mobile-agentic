@@ -65,6 +65,11 @@ export abstract class BasePage {
     return this.screen.getByTestId(resourceId);
   }
 
+  /** Android's inline field error bubble (EditText.setError), shown next to the focused invalid field. */
+  fieldError(message: string): Locator {
+    return this.screen.getByText(message, { exact: true });
+  }
+
   protected async type(field: Locator, value: string, fieldName: string): Promise<void> {
     this.log.debug(`Typing into ${fieldName}: ${value}`);
     await this.scrollUntilVisible(field);

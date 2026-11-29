@@ -10,6 +10,8 @@ export class CheckoutPage extends BasePage {
   private readonly addressInput = this.byId('et_address');
   private readonly cityInput = this.byId('et_city');
   private readonly paymentDropdown = this.byId('spinner_payment');
+  private readonly couponInput = this.byId('et_coupon');
+  private readonly applyCouponButton = this.byId('btn_apply_coupon');
   private readonly total = this.byId('tv_grand_total');
   private readonly placeOrderButton = this.byId('btn_place_order');
 
@@ -35,12 +37,19 @@ export class CheckoutPage extends BasePage {
     await this.selectDropdownOption(this.paymentDropdown, method, 'Payment Method');
   }
 
-  async fillDeliveryDetails(delivery: DeliveryDetails): Promise<void> {
-    this.log.info(`Delivering to ${delivery.address}, ${delivery.city} via ${delivery.paymentMethod}`);
-    await this.enterAddress(delivery.address);
-    await this.enterCity(delivery.city);
+  async fillDeliveryDetails(delivery: Partial<DeliveryDetails>): Promise<void> {
+    this.log.info(`Delivering to ${delivery.address || '(no address)'}, ${delivery.city || '(no city)'} via ${delivery.paymentMethod ?? 'default payment'}`);
+    if (delivery.address) await this.enterAddress(delivery.address);
+    if (delivery.city) await this.enterCity(delivery.city);
     await this.hideKeyboard();
-    await this.selectPaymentMethod(delivery.paymentMethod);
+    if (delivery.paymentMethod) await this.selectPaymentMethod(delivery.paymentMethod);
+  }
+
+  async applyCoupon(code: string): Promise<void> {
+    this.log.info(`Applying coupon "${code}"`);
+    await this.type(this.couponInput, code, 'Coupon Code');
+    await this.hideKeyboard();
+    await this.applyCouponButton.tap();
   }
 
   async placeOrder(): Promise<void> {
