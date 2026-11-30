@@ -9,8 +9,10 @@ export interface CancelDialogInfo {
 
 /** "Order Placed Successfully!" screen. */
 export class OrderConfirmationPage extends BasePage {
-  protected readonly pageIdentifier = this.byId('tv_confirmation_title');
+  // The screen's ScrollView rather than the title, which scrolls off screen (see RegistrationPage).
+  protected readonly pageIdentifier = this.byId('scroll_confirmation');
 
+  private readonly confirmationTitle = this.byId('tv_confirmation_title');
   private readonly confirmationId = this.byId('tv_confirmation_id');
   private readonly orderedItems = this.byId('tv_ordered_items');
   private readonly paidTotal = this.byId('tv_paid_total');
@@ -20,7 +22,7 @@ export class OrderConfirmationPage extends BasePage {
   private readonly eventsWebView = this.screen.getByType('android.webkit.WebView');
 
   get title(): Locator {
-    return this.pageIdentifier;
+    return this.confirmationTitle;
   }
 
   get orderId(): Locator {

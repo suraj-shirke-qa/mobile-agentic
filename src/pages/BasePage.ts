@@ -27,7 +27,10 @@ export abstract class BasePage {
     this.log = createLogger(this.constructor.name);
   }
 
-  /** An element that is only present when this page is displayed. */
+  /**
+   * An element that is only present when this page is displayed and is on screen whatever the scroll
+   * position: a fixed app bar title, or for scrollable screens the ScrollView itself (not content inside it).
+   */
   protected abstract readonly pageIdentifier: Locator;
 
   async waitForDisplayed(timeout = 15_000 * env.timeoutMultiplier): Promise<void> {

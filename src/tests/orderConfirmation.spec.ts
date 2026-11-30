@@ -58,7 +58,7 @@ test.describe('Order confirmation', () => {
       const dialog = await orderConfirmationPage.cancelOrder({ confirm: true });
       expect(dialog).toEqual(expectedDialog);
       await registrationPage.waitForDisplayed();
-      await expect(orderConfirmationPage.title).toBeHidden();
+      expect(await orderConfirmationPage.isDisplayed(), 'The order confirmation screen should be closed').toBe(false);
     });
 
     await test.step('The cart is empty after cancelling', async () => {

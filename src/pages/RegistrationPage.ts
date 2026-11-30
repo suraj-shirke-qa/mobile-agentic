@@ -5,7 +5,9 @@ import { BasePage } from './BasePage';
 
 /** "Tell us about yourself" form shown when QA Shop starts. */
 export class RegistrationPage extends BasePage {
-  protected readonly pageIdentifier = this.byId('tv_form_title');
+  // The form's ScrollView, not its title: the title scrolls off screen once the form has been scrolled
+  // (e.g. when returning here from the order confirmation), but the ScrollView fills the screen whenever it is shown.
+  protected readonly pageIdentifier = this.byId('scroll_form');
 
   private readonly nameInput = this.byId('et_full_name');
   private readonly emailInput = this.byId('et_email');
