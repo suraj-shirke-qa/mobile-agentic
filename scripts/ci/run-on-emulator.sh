@@ -5,8 +5,16 @@ set -uo pipefail
 
 TEST_TYPE="${TEST_TYPE:-e2e}"
 SETTLE_TIMEOUT="${SETTLE_TIMEOUT:-150}"
+# Default off: QA Shop works offline, and the confirmation screen embeds a live third-party web page
+# whose constant redraws stop Android's UI reader from ever seeing an idle screen on a slow emulator.
+export DEVICE_NETWORK="${DEVICE_NETWORK:-off}"
 LOG_DIR="test-results/device-logs"
 mkdir -p "$LOG_DIR"
+
+set_network() {
+  adb shell svc wifi "$1" || true
+  adb shell svc data "$1" || true
+}
 
 echo "::group::Prepare emulator"
 adb wait-for-device
@@ -15,6 +23,13 @@ adb shell svc power stayon true
 adb shell settings put system screen_off_timeout 2147483647
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard || adb shell input keyevent 82
+
+if [ "$DEVICE_NETWORK" = "off" ]; then
+  echo "Switching device network off (DEVICE_NETWORK=off); @network tests will be skipped."
+  set_network disable
+  # Restore it when the script ends, so a local run doesn't leave the emulator offline.
+  trap 'set_network enable' EXIT
+fi
 
 # Right after boot Android keeps the CPU busy (dex optimisation, background jobs). On a small CI
 # runner with software rendering that starves System UI and triggers "System UI isn't responding"

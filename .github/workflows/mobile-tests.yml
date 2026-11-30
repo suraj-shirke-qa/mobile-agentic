@@ -40,6 +40,8 @@ env:
   # CI emulator's CPU and causes "System UI isn't responding" dialogs. QA Shop needs no Google APIs.
   ANDROID_TARGET: default
   MOBILEWRIGHT_DISABLE_TELEMETRY: '1'
+  # Run with the device offline: no dependence on third-party web content (see README "CI stability").
+  DEVICE_NETWORK: 'off'
 
 jobs:
   typecheck:

@@ -3,6 +3,7 @@ import { Tag } from '../fixtures/tags';
 import type { CartPage, CheckoutPage, OrderConfirmationPage, ProductsPage } from '../pages';
 import type { DeliveryDetails, Product } from '../types/testData.types';
 import { expectToStayHidden } from '../utils/assertions';
+import { env } from '../utils/env';
 import { TestData, TestDataFactory } from '../utils/testDataManager';
 
 const { expected } = TestData.all();
@@ -71,8 +72,9 @@ test.describe('Order confirmation', () => {
   });
 
   test('loads the "Upcoming QA Events" web page', {
-    tag: [Tag.e2e, Tag.knownDefect, Tag.order],
+    tag: [Tag.e2e, Tag.knownDefect, Tag.network, Tag.order],
   }, async ({ registeredUser: _user, productsPage, cartPage, checkoutPage, orderConfirmationPage }) => {
+    test.skip(env.deviceNetwork === 'off', 'Needs internet on the device; DEVICE_NETWORK=off (CI runs offline so tests do not depend on third-party web content)');
     markKnownDefect('The "Upcoming QA Events" WebView shows "Page Not Found" instead of the events page');
     const product = TestDataFactory.pickProduct();
     const delivery = TestDataFactory.createDeliveryDetails();

@@ -73,7 +73,7 @@ npx mobilewright test --repeat-each 5   # stability check
 | cart | Add/increase/decrease/remove items: quantities, line totals and cart total stay correct; empty cart disables checkout | `@sanity` |
 | orderConfirmation | Cancel order: dialog text, "keep" keeps the order, "yes" cancels it and empties the cart | `@sanity` |
 | registration | Empty name, empty/invalid email, missing country, missing interest are rejected; gender is optional | `@sanity` |
-| *known defects* | Weak email validation (3 cases), phone not validated (2), city not required, events WebView shows "Page Not Found" | `@known-defect` |
+| *known defects* | Weak email validation (3 cases), phone not validated (2), city not required, events WebView shows "Page Not Found" (`@network`: needs internet, skipped on CI) | `@known-defect` |
 
 Every test is also tagged `@e2e`, and with a feature tag.
 - **`@smoke`:** critical happy paths; if they fail, the build isn't worth testing further.
@@ -99,6 +99,7 @@ Tests tagged `@known-defect` assert the **expected** behaviour of an open bug an
 | `APP_PATH` | APK to install before the run, e.g. `./app-debug.apk`. |
 | `TEST_DATA_FILE` | Use a different test data JSON file (e.g. per environment). |
 | `DISABLE_ANIMATIONS` | `true` turns off device animations for more stable runs. This changes a device setting. |
+| `DEVICE_NETWORK` | `on` \| `off`: whether the device has internet. CI sets `off` and the CI script switches the emulator offline. `@network` tests are skipped when `off`. It must describe the device's real state. Default: `off` on CI, `on` locally. |
 | `RETRIES` | Retry count. Defaults to 1 on CI, 0 locally. |
 | `TIMEOUT_MULTIPLIER` | Scales all action/assertion/test timeouts. Defaults to 2 on CI (slow emulators), 1 locally. |
 | `CI` | `true` adds a JUnit report at `test-results/junit.xml`. |
@@ -157,6 +158,7 @@ CI emulators run on small runners with software-only graphics, which causes prob
 | Android shows **"System UI isn't responding"** over the app when the emulator is starved of CPU | The emulator uses the plain AOSP image (`ANDROID_TARGET: default`, no Google Play Services). [scripts/ci/run-on-emulator.sh](scripts/ci/run-on-emulator.sh) waits for the post-boot load to settle before testing. If the popup still appears, the patched driver taps **Wait** (never *Close app*) and logs `[mobilewright] Dismissing Android system dialog ...`. |
 | A screen read returns no elements while screens switch, or fails ("no XML content found in uiautomator dump") while the UI never goes idle | The patched driver retries briefly instead of crashing (`reading 'map'`). On the order-confirmation screen the events WebView keeps redrawing, so each screen read there takes 2–5 s; waits on that screen are sized for this. |
 | Everything is several times slower | `TIMEOUT_MULTIPLIER` doubles all timeouts on CI. |
+| The order-confirmation screen embeds a **live third-party web page** (with a ticking countdown). Android's UI reader waits for an idle screen, so reads there took ~4.7 s locally and failed completely on CI ("no matching element found") | CI runs with the **device offline** (`DEVICE_NETWORK: 'off'`). QA Shop's flows don't need the internet; reads on that screen drop to ~0.1 s. The one test that needs the web page is tagged `@network` and skipped on CI; it runs locally. |
 | Hard to diagnose failures | "Page should be displayed" errors list what was on screen instead. Failed runs save `test-results/device-logs/` (logcat, ANR lines, focused window, final screenshot). |
 
 The driver fixes live in [patches/](patches/) and are applied automatically on `npm install` / `npm ci` by `patch-package`. The patch fits `@mobilewright/driver-mobilecli` 0.0.72 only. When you upgrade Mobilewright, re-check it or delete it if the upstream version fixes these issues.

@@ -53,6 +53,12 @@ export const env = {
   testDataFile: optional('TEST_DATA_FILE'),
   /** Turn device animations off for more stable runs (changes a device setting). */
   disableAnimations: bool('DISABLE_ANIMATIONS', false),
+  /**
+   * Whether the device has internet during the run. CI switches it off (scripts/ci/run-on-emulator.sh) so
+   * tests don't depend on third-party web content; tests that need it are tagged @network and skipped.
+   * This flag must describe the device's real state. Default: off on CI, on locally.
+   */
+  deviceNetwork: (optional('DEVICE_NETWORK') ?? (isCI ? 'off' : 'on')).toLowerCase() === 'off' ? ('off' as const) : ('on' as const),
   retries: int('RETRIES', isCI ? 1 : 0),
   /** Scales every timeout; CI emulators are several times slower than a local one. */
   timeoutMultiplier: int('TIMEOUT_MULTIPLIER', isCI ? 2 : 1),
