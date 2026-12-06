@@ -1,0 +1,18 @@
+{
+  "id": "20-1-e2e-qa",
+  "runNumber": "20",
+  "runAttempt": "1",
+  "runUrl": "https://github.com/suraj-shirke-qa/mobile-agentic/actions/runs/47712186057",
+  "status": "success",
+  "testType": "e2e",
+  "environment": "qa",
+  "trigger": "schedule",
+  "branch": "main",
+  "commit": "828adf1",
+  "actor": "suraj-shirke-qa",
+  "createdAt": "2026-12-06T22:59:15.688Z",
+  "total": 19,
+  "failed": 0,
+  "skipped": 1,
+  "passed": 18
+}
