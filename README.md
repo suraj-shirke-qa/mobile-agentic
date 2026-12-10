@@ -127,7 +127,7 @@ Workflow: [.github/workflows/mobile-tests.yml](.github/workflows/mobile-tests.ym
 |---|---|---|
 | Push to `main` | `@e2e` | `qa` |
 | Pull request to `main` | `@e2e` | `qa` |
-| Nightly at 9:47 PM IST (`17 16 * * *` UTC) | `@e2e` | `qa` |
+| Every Sunday and Thursday at 9:47 PM IST (`17 16 * * 0,4` UTC) | `@e2e` | `qa` |
 | Manual (**Actions → Mobile E2E Tests → Run workflow**) | choose `e2e` / `smoke` / `sanity` | choose `dev` / `qa` / `uat` |
 
 - Each run's HTML report is published to **GitHub Pages** (see below). Raw test results (JUnit, failure screenshots, view trees, device logs) are also uploaded as an artifact, kept for 14 days. Failures appear as annotations on the run and on the pull request.

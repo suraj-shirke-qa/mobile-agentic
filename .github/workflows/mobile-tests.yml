@@ -6,9 +6,9 @@ on:
   pull_request:
     branches: [main]
   schedule:
-    # GitHub cron runs in UTC: 16:17 UTC = 9:47 PM IST, every day. An off-peak minute (not :00/:30)
-    # avoids the busiest scheduling slots, where GitHub often delays scheduled runs.
-    - cron: '17 16 * * *'
+    # GitHub cron runs in UTC: 16:17 UTC = 9:47 PM IST, on Sunday (0) and Thursday (4). An off-peak minute
+    # (not :00/:30) avoids the busiest scheduling slots, where GitHub often delays scheduled runs.
+    - cron: '17 16 * * 0,4'
   workflow_dispatch:
     inputs:
       test_type:
